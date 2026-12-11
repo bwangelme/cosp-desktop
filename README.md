@@ -1,54 +1,54 @@
-# COS 图片管理器
+# COSP Desktop
 
-**简体中文** · [English](README.en.md)
+**English** · [简体中文](README.zh-CN.md)
 
-这是一个用 Go、Wails v3 和 Vue 编写的 Windows 桌面客户端，用于上传、浏览和删除腾讯云对象存储（COS）中的图片。
+COSP Desktop is a Windows client for uploading, browsing, and deleting images in Tencent Cloud Object Storage (COS). It is built with Go, Wails v3, and Vue.
 
-## 下载
+## Download
 
-在 [GitHub 发行版](https://github.com/bwangelme/cosp-desktop/releases) 中选择适合电脑架构的 `.exe`。普通 Intel 和 AMD 电脑使用 x64 版，Windows on Arm 电脑使用 ARM64 版。
+Choose the executable for your PC from [GitHub Releases](https://github.com/bwangelme/cosp-desktop/releases). Use `cosp-desktop.exe` on x64 Intel or AMD PCs and `cosp-desktop-arm64.exe` on Windows on Arm.
 
-## 功能
+## Features
 
-- **上传图片** 从本地选择图片，或按 `Ctrl+V` 上传剪贴板里的截图。也支持粘贴图片 Base64 文本和 SVG 文本。
-- **托盘快捷上传** 右键 Windows 通知区域的应用图标，选择「粘贴上传」。上传成功后会复制图片链接并显示提示。关闭主窗口后，仍可从托盘上传，也可以选择「退出」关闭应用。
-- **查找图片** 按 `Alt+F` 聚焦对象键前缀搜索框。列表按最后修改时间从新到旧排列，每页显示 50 个对象。
-- **预览图片** 选中对象即可预览，包括有权限访问的私有桶图片。点击预览图可放大，并在「适应窗口」和「原始尺寸」之间切换。按 `Esc` 关闭大图。
-- **删除对象** 选择列表中的对象，或输入完整对象键，例如 `images/photo.png`，确认后删除。已开启版本控制的存储桶按 COS 的版本规则处理。
+- **Upload images** by selecting a local file or pressing `Ctrl+V` to upload a screenshot from the clipboard. Clipboard upload also accepts Base64-encoded image text and SVG text.
+- **Upload from the system tray** by right-clicking the app icon in the Windows notification area and choosing **Paste and upload** (粘贴上传). A successful upload copies the image URL and shows a notification. The tray stays available when you close the main window. Choose **Quit** (退出) from the tray menu to exit.
+- **Find objects** by pressing `Alt+F` to focus the object-key prefix search. The list shows 50 objects per page, with the most recently modified objects first.
+- **Preview images** by selecting an object, including images in private buckets you can access. Click the preview to enlarge it and switch between **Fit to window** (适应窗口) and **Actual size** (原始尺寸). Press `Esc` to close the enlarged preview.
+- **Delete objects** by selecting an object or entering its full key, such as `images/photo.png`, and confirming the deletion. For versioned buckets, COS applies its versioning rules.
 
-上传对象存放在桶的根目录，名称沿用 cosp 的秒级格式，例如 `2026-12-12-153000.png`。预览支持 PNG、JPEG、WebP、GIF、BMP、ICO、AVIF、SVG 和常见 TIFF，原文件大小上限为 32 MiB。复制的对象链接遵循存储桶原有的访问权限。
+Uploads go to the bucket root and use the same second-resolution naming format as cosp, such as `2026-12-12-153000.png`. Previews support PNG, JPEG, WebP, GIF, BMP, ICO, AVIF, SVG, and common TIFF variants, with a source file size limit of 32 MiB. Copied object links follow the bucket's access permissions.
 
-## 配置腾讯云 COS
+## Configure Tencent Cloud COS
 
-在 Windows 上打开构建后的 `bin/cosp-desktop.exe`。应用依赖 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)。
+Run the executable on Windows. The app requires the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section).
 
-首次使用时，打开「连接设置」并填写完整的 Bucket 名称（例如 `images-1250000000`）、Region（例如 `ap-singapore`）、SecretId 和 SecretKey。列出、预览、上传和删除分别需要目标桶的 `cos:GetBucket`、`cos:GetObject`、`cos:PutObject` 和 `cos:DeleteObject` 权限。
+On first use, open **Connection settings** (连接设置) and enter the full bucket name (for example, `images-1250000000`), region (for example, `ap-singapore`), SecretId, and SecretKey. Listing, previewing, uploading, and deleting objects require `cos:GetBucket`, `cos:GetObject`, `cos:PutObject`, and `cos:DeleteObject` permissions, respectively.
 
-程序兼容已有的 cosp 配置，读取 `%USERPROFILE%\.cos.conf` 的 `[common]` 节中的 `bucket`、`region`、`secret_id` 和 `secret_key`。通过界面保存的配置优先，位于 `%APPDATA%\cosp-desktop\config.json`。Windows 使用当前用户的 DPAPI 加密其中的 SecretKey。WebView2 数据位于 `%APPDATA%\cosp-desktop.exe`，两个架构共用该目录。
+The app can read `bucket`, `region`, `secret_id`, and `secret_key` from the `[common]` section of an existing cosp configuration at `%USERPROFILE%\.cos.conf`. Settings saved in the app take precedence and are stored in `%APPDATA%\cosp-desktop\config.json`. Windows DPAPI encrypts the SecretKey for the current user. Both architectures use `%APPDATA%\cosp-desktop.exe` for WebView2 data.
 
-## 从源码构建
+## Build from source
 
-需要 Go 1.26 或更新版本、Node.js 22.12 或更新的 LTS 版本、npm，以及 Wails v3 CLI。
+You need Go 1.26 or later, Node.js 22.12 or a newer LTS version, npm, and the Wails v3 CLI.
 
-在仓库根目录运行以下命令即可构建 Windows x64 版本。
+Run these commands from the repository root to build for Windows x64.
 
 ```sh
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
 wails3 build GOOS=windows GOARCH=amd64
 ```
 
-将 `GOARCH` 改为 `arm64` 可构建 Windows ARM64 版本。两种构建都输出到 `bin/cosp-desktop.exe`，如需同时保留两个版本，请在第二次构建前重命名第一个产物。
+Set `GOARCH` to `arm64` to build for Windows ARM64. Both builds write to `bin/cosp-desktop.exe`. Rename the first executable before starting the second build if you want to keep both.
 
-在 Windows 上可用 `wails3 dev` 启动调试。运行 `go test ./...` 可以使用本地模拟 COS 验证上传、分页、预览和删除流程。
+On Windows, run `wails3 dev` to start the app in development mode. Run `go test ./...` to test uploads, pagination, previews, and deletion against a local mock COS service.
 
-## 移除程序
+## Remove the app
 
-从托盘菜单退出后，删除下载的 `.exe`。如需清理本地配置和 WebView2 数据，可在退出后处理上面的两个 AppData 目录。
+Quit from the system tray, then delete the downloaded executable. To remove local settings and WebView2 data, delete the two AppData locations listed above after the app exits.
 
-## 代码签名政策（Code signing policy）
+## Code signing policy
 
-项目正在申请 SignPath Foundation 的开源代码签名。发布角色、签名状态和数据处理方式见 [代码签名政策](CODE_SIGNING.md)。
+The project has applied for open-source code signing from SignPath Foundation. See the [code signing policy](CODE_SIGNING.md) for release roles, signing status, and data handling.
 
-## 开源许可证
+## License
 
-本项目采用 [MIT 许可证](LICENSE)。
+The project is licensed under the [MIT License](LICENSE).
