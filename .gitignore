@@ -1,0 +1,8 @@
+.task/
+bin/
+frontend/dist/*
+!frontend/dist/.gitkeep
+frontend/node_modules/
+build/windows/nsis/MicrosoftEdgeWebView2Setup.exe
+*.syso
+.DS_Store

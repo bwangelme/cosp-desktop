@@ -1,0 +1,15 @@
+{
+	"fixed": {
+		"file_version": "0.1.0"
+	},
+	"info": {
+		"0409": {
+			"ProductVersion": "0.1.0",
+			"CompanyName": "COSP",
+			"FileDescription": "腾讯云 COS 图片管理器",
+			"LegalCopyright": "COSP",
+			"ProductName": "COS 图片管理器",
+			"Comments": "腾讯云 COS 桌面客户端"
+		}
+	}
+}
