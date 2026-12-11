@@ -2,6 +2,10 @@
 
 这是一个用 Go、Wails v3 和 Vue 编写的 Windows 桌面客户端，用于上传、浏览和删除腾讯云对象存储（COS）中的图片。
 
+## 下载
+
+在 [GitHub 发行版](https://github.com/bwangelme/cosp-desktop/releases) 中选择适合电脑架构的 `.exe`。普通 Intel 和 AMD 电脑使用 x64 版，Windows on Arm 电脑使用 ARM64 版。
+
 ## 功能
 
 - **上传图片** 从本地选择图片，或按 `Ctrl+V` 上传剪贴板里的截图。也支持粘贴图片 Base64 文本和 SVG 文本。
@@ -34,6 +38,14 @@ wails3 build GOOS=windows GOARCH=amd64
 将 `GOARCH` 改为 `arm64` 可构建 Windows ARM64 版本。两种构建都输出到 `bin/cosp-desktop.exe`，如需同时保留两个版本，请在第二次构建前重命名第一个产物。
 
 在 Windows 上可用 `wails3 dev` 启动调试。运行 `go test ./...` 可以使用本地模拟 COS 验证上传、分页、预览和删除流程。
+
+## 移除程序
+
+从托盘菜单退出后，删除下载的 `.exe`。如需清理本地配置和 WebView2 数据，可在退出后处理上面的两个 AppData 目录。
+
+## 代码签名政策（Code signing policy）
+
+项目正在申请 SignPath Foundation 的开源代码签名。发布角色、签名状态和数据处理方式见 [代码签名政策](CODE_SIGNING.md)。
 
 ## 开源许可证
 
