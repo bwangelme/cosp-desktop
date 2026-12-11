@@ -1,5 +1,7 @@
 # COS 图片管理器
 
+**简体中文** · [English](README.en.md)
+
 这是一个用 Go、Wails v3 和 Vue 编写的 Windows 桌面客户端，用于上传、浏览和删除腾讯云对象存储（COS）中的图片。
 
 ## 下载
