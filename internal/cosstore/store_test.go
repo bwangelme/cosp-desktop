@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCOSObjectOperations(t *testing.T) {
@@ -62,6 +63,10 @@ func TestCOSObjectOperations(t *testing.T) {
 			w.Write(data)
 		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, ".png"):
 			requests <- "upload"
+			keyTimestamp := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/"), ".png")
+			if _, err := time.Parse("2006-01-02-150405", keyTimestamp); err != nil {
+				t.Errorf("unexpected uploaded object key: %q", r.URL.Path)
+			}
 			body, err := io.ReadAll(r.Body)
 			if err != nil || !bytes.Equal(body, data) {
 				t.Errorf("unexpected image upload: %v", err)
@@ -110,8 +115,14 @@ func TestCOSObjectOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	clipboardObject, err := bucket.UploadBytes(ctx, data)
-	if err != nil || clipboardObject.Key == fileObject.Key {
+	if err != nil {
 		t.Fatalf("clipboard upload: %+v, %v", clipboardObject, err)
+	}
+	for _, object := range []Object{fileObject, clipboardObject} {
+		modifiedAt, err := time.Parse(time.RFC3339, object.LastModified)
+		if err != nil || object.Key != modifiedAt.Format("2006-01-02-150405")+".png" {
+			t.Errorf("object key does not match its timestamp: %q, %q", object.Key, object.LastModified)
+		}
 	}
 	if err := bucket.Delete(ctx, key); err != nil {
 		t.Fatal(err)

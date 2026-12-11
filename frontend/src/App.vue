@@ -22,6 +22,7 @@ const objects = computed(() => {
   const start = page.value * pageSize
   return allObjects.value.slice(start, start + pageSize)
 })
+const searchInput = ref<HTMLInputElement>()
 const prefixInput = ref('')
 const prefix = ref('')
 const selected = ref<$Object>()
@@ -29,6 +30,8 @@ const previewURL = ref('')
 const previewLoading = ref(false)
 const previewError = ref('')
 const dimensions = ref('')
+const imageDialog = ref<HTMLDialogElement>()
+const originalSize = ref(false)
 
 const settingsDialog = ref<HTMLDialogElement>()
 const settingsForm = reactive({ bucket: '', region: '', secretId: '', secretKey: '' })
@@ -72,7 +75,6 @@ async function loadObjects(filter: string, index = 0) {
     allObjects.value = (await COSService.List(filter)) ?? []
     page.value = Math.min(index, lastPage.value)
     prefix.value = filter
-    prefixInput.value = filter
   } catch (error) {
     listError.value = message(error)
   } finally {
@@ -181,9 +183,17 @@ async function copyAddress() {
   }
 }
 
-function pasteShortcut(event: KeyboardEvent) {
-  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'v' || event.repeat ||
-    !ready.value || locked.value || document.querySelector('dialog[open]')) return
+function handleShortcut(event: KeyboardEvent) {
+  if (event.repeat || event.isComposing || !ready.value || document.querySelector('dialog[open]')) return
+  const key = event.key.toLowerCase()
+  if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+    (key === 'f' || event.code === 'KeyF')) {
+    event.preventDefault()
+    searchInput.value?.focus()
+    searchInput.value?.select()
+    return
+  }
+  if (!(event.ctrlKey || event.metaKey) || key !== 'v' || locked.value) return
   if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable="true"]')) return
   event.preventDefault()
   void upload(true)
@@ -194,7 +204,14 @@ function readDimensions(event: Event) {
   dimensions.value = `${image.naturalWidth} × ${image.naturalHeight}`
 }
 
+function openImage() {
+  if (!previewURL.value || previewError.value) return
+  originalSize.value = false
+  imageDialog.value?.showModal()
+}
+
 watch(selected, async (object, _, onCleanup) => {
+  imageDialog.value?.close()
   previewURL.value = ''
   previewError.value = ''
   previewLoading.value = Boolean(object)
@@ -231,7 +248,7 @@ watch([trayRefreshPending, locked], ([pending, inUse]) => {
 })
 
 onMounted(async () => {
-  window.addEventListener('keydown', pasteShortcut)
+  window.addEventListener('keydown', handleShortcut)
   stopTrayListener = Events.On('cosp:tray-uploaded', () => { trayRefreshPending.value = true })
   try {
     config.value = await COSService.Settings()
@@ -244,7 +261,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', pasteShortcut)
+  window.removeEventListener('keydown', handleShortcut)
   stopTrayListener?.()
   clearTimeout(noticeTimer)
 })
@@ -287,7 +304,8 @@ onUnmounted(() => {
         <div class="list-bar">
           <form class="search-form" @submit.prevent="search">
             <Icon name="search" :size="17" />
-            <input v-model="prefixInput" :disabled="locked || !ready" aria-label="对象键前缀" placeholder="按对象键前缀查找" />
+            <input ref="searchInput" v-model="prefixInput" :disabled="!ready" aria-label="对象键前缀"
+              aria-keyshortcuts="Alt+F" title="查找对象 (Alt+F)" placeholder="按对象键前缀查找" />
             <button v-if="prefixInput" class="clear-button" type="button" :disabled="locked" aria-label="清除前缀"
               @click="prefixInput = ''; search()"><Icon name="close" :size="14" /></button>
             <button class="search-button" :disabled="locked || !ready">查找</button>
@@ -364,8 +382,12 @@ onUnmounted(() => {
             <span class="empty-icon"><Icon name="alert" :size="26" /></span>
             <strong>无法加载预览</strong><p>{{ previewError }}</p>
           </div>
-          <img v-else-if="previewURL" class="preview-image" :src="previewURL" :alt="selected?.key" @load="readDimensions"
-            @error="previewError = '图片损坏，或当前 WebView 不支持此格式'" />
+          <button v-else-if="previewURL" type="button" class="preview-enlarge" aria-label="放大查看图片"
+            title="放大查看图片" @click="openImage">
+            <img class="preview-image" :src="previewURL" :alt="selected?.key" draggable="false" @load="readDimensions"
+              @error="previewError = '图片损坏，或当前 WebView 不支持此格式'" />
+            <span class="zoom-icon"><Icon name="zoom" :size="19" /></span>
+          </button>
           <div v-else class="empty-state preview-message">
             <span class="empty-icon"><Icon name="image" :size="31" /></span>
             <strong>选择一个对象</strong><p>在左侧选择图片查看预览。</p>
@@ -384,6 +406,23 @@ onUnmounted(() => {
       </section>
     </div>
   </main>
+
+  <dialog ref="imageDialog" class="image-dialog" aria-label="放大图片预览" @click.self="imageDialog?.close()">
+    <div class="image-dialog-body">
+      <header class="image-dialog-toolbar">
+        <strong :title="selected?.key">{{ selected?.key }}</strong>
+        <span v-if="dimensions" class="dimensions">{{ dimensions }}</span>
+        <button type="button" class="button" @click="originalSize = !originalSize">
+          {{ originalSize ? '适应窗口' : '原始尺寸' }}
+        </button>
+        <button type="button" class="icon-button" aria-label="关闭大图" title="关闭 (Esc)" autofocus
+          @click="imageDialog?.close()"><Icon name="close" /></button>
+      </header>
+      <div class="image-dialog-stage" :class="{ 'original-size': originalSize }">
+        <img v-if="previewURL" :src="previewURL" :alt="selected?.key" draggable="false" />
+      </div>
+    </div>
+  </dialog>
 
   <dialog ref="settingsDialog" aria-labelledby="settings-title" @cancel="busy && $event.preventDefault()" @close="settingsForm.secretKey = ''">
     <form class="dialog-body" @submit.prevent="saveSettings">

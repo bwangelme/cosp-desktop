@@ -44,17 +44,13 @@ type ConfigStore struct {
 	legacy string
 }
 
-func NewConfigStore() (ConfigStore, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return ConfigStore{}, fmt.Errorf("获取应用配置目录: %w", err)
-	}
+func NewConfigStore(configDir string) (ConfigStore, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ConfigStore{}, fmt.Errorf("获取用户目录: %w", err)
 	}
 	return ConfigStore{
-		path:   filepath.Join(dir, "cosp-desktop", "config.json"),
+		path:   filepath.Join(configDir, "cosp-desktop", "config.json"),
 		legacy: filepath.Join(home, ".cos.conf"),
 	}, nil
 }

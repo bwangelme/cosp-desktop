@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -161,9 +159,7 @@ func (b Bucket) UploadBytes(ctx context.Context, data []byte) (Object, error) {
 
 func (b Bucket) put(ctx context.Context, data io.Reader, size int64, format imageFormat) (Object, error) {
 	now := time.Now()
-	var nonce [6]byte
-	rand.Read(nonce[:]) // crypto/rand.Read always fills the buffer.
-	key := now.Format("2006-01-02-150405") + "-" + hex.EncodeToString(nonce[:]) + "." + format.ext
+	key := now.Format("2006-01-02-150405") + "." + format.ext
 	flags := http.Header{"X-Cos-Forbid-Overwrite": {"true"}}
 	_, err := b.client.Object.Put(ctx, key, data, &cos.ObjectPutOptions{
 		ObjectPutHeaderOptions: &cos.ObjectPutHeaderOptions{

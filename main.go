@@ -3,6 +3,8 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
+	"path/filepath"
 
 	"cosp-desktop/internal/cosstore"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -17,7 +19,11 @@ var icon []byte
 const mainWindowName = "cosp-main"
 
 func main() {
-	config, err := cosstore.NewConfigStore()
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatalf("获取应用配置目录: %v", err)
+	}
+	config, err := cosstore.NewConfigStore(configDir)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -34,6 +40,9 @@ func main() {
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
 			Middleware: service.previewMiddleware,
+		},
+		Windows: application.WindowsOptions{
+			WebviewUserDataPath: filepath.Join(configDir, "cosp-desktop.exe"),
 		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "com.cosp.desktop",

@@ -6,3 +6,10 @@ frontend/node_modules/
 build/windows/nsis/MicrosoftEdgeWebView2Setup.exe
 *.syso
 .DS_Store
+
+# 本地 COS 配置和凭证
+.cos.conf
+cos.conf
+/config.json
+.env
+.env.*
