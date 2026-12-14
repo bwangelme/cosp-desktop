@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { Clipboard, Events } from '@wailsio/runtime'
 import { COSService } from '../bindings/cosp-desktop'
 import type { $Object, Settings } from '../bindings/cosp-desktop/internal/cosstore/models'
@@ -23,6 +23,7 @@ const objects = computed(() => {
   return allObjects.value.slice(start, start + pageSize)
 })
 const searchInput = ref<HTMLInputElement>()
+const tableScroll = ref<HTMLDivElement>()
 const prefixInput = ref('')
 const prefix = ref('')
 const selected = ref<$Object>()
@@ -42,6 +43,12 @@ const deleteError = ref('')
 const ready = computed(() => Boolean(config.value?.hasSecret))
 const locked = computed(() => booting.value || listing.value || busy.value !== '')
 const trayRefreshPending = ref(false)
+
+// macOS uses Cmd for its shortcuts. On Windows, Alt keeps Ctrl+F and Ctrl+C free for their usual meaning.
+const isMac = /Mac/i.test(navigator.userAgent)
+const shortcuts = isMac
+  ? { paste: '⌘V', search: '⌘F', copy: '⌘C', searchKeys: 'Meta+F' }
+  : { paste: 'Ctrl+V', search: 'Alt+F', copy: 'Alt+C', searchKeys: 'Alt+F' }
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
@@ -183,18 +190,78 @@ async function copyAddress() {
   }
 }
 
+const textEntry = 'input, textarea, select, [contenteditable="true"]'
+
+// Select the previous or next object, moving across pages when the selection reaches an edge.
+function selectByOffset(offset: -1 | 1) {
+  const all = allObjects.value
+  const current = selected.value ? all.findIndex(object => object.key === selected.value?.key) : -1
+  const target = current < 0 ? page.value * pageSize : Math.min(all.length - 1, Math.max(0, current + offset))
+  selected.value = all[target]
+  page.value = Math.floor(target / pageSize)
+  void nextTick(() => tableScroll.value?.querySelector('.selected-row')?.scrollIntoView({ block: 'nearest' }))
+}
+
+// Enter keeps its normal meaning in form fields and on buttons, except on the object that is already selected.
+function enterOpensImage(target: Element | null) {
+  if (target?.closest(textEntry)) return false
+  const control = target?.closest('button, a, summary')
+  return !control || control.matches('.object-button[aria-pressed="true"]')
+}
+
+// On macOS Cmd+C should still copy selected text, so only take it over when no text is selected.
+function hasTextSelection() {
+  const field = document.activeElement
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+    if (field.selectionStart !== field.selectionEnd) return true
+  }
+  return Boolean(window.getSelection()?.toString())
+}
+
+function isLetter(event: KeyboardEvent, letter: string) {
+  return event.key.toLowerCase() === letter || event.code === `Key${letter.toUpperCase()}`
+}
+
 function handleShortcut(event: KeyboardEvent) {
-  if (event.repeat || event.isComposing || !ready.value || document.querySelector('dialog[open]')) return
-  const key = event.key.toLowerCase()
-  if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
-    (key === 'f' || event.code === 'KeyF')) {
+  if (event.isComposing || !ready.value || document.querySelector('dialog[open]')) return
+  const target = event.target instanceof Element ? event.target : null
+  const unmodified = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+
+  if (unmodified && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    // Holding the key keeps moving. The search box has no use for the vertical arrow keys.
+    if (!allObjects.value.length || (target?.closest(textEntry) && target !== searchInput.value)) return
     event.preventDefault()
-    searchInput.value?.focus()
-    searchInput.value?.select()
+    selectByOffset(event.key === 'ArrowUp' ? -1 : 1)
     return
   }
-  if (!(event.ctrlKey || event.metaKey) || key !== 'v' || locked.value) return
-  if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable="true"]')) return
+  if (event.repeat) return
+
+  if (unmodified && event.key === 'Enter') {
+    if (!enterOpensImage(target)) return
+    event.preventDefault()
+    openImage()
+    return
+  }
+
+  const command = isMac
+    ? event.metaKey && !event.ctrlKey && !event.altKey
+    : event.altKey && !event.ctrlKey && !event.metaKey
+  if (command && !event.shiftKey) {
+    if (isLetter(event, 'f')) {
+      event.preventDefault()
+      searchInput.value?.focus()
+      searchInput.value?.select()
+      return
+    }
+    if (isLetter(event, 'c') && selected.value && !(isMac && hasTextSelection())) {
+      event.preventDefault()
+      void copyAddress()
+      return
+    }
+  }
+
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'v' || locked.value) return
+  if (target?.closest('input, textarea, [contenteditable="true"]')) return
   event.preventDefault()
   void upload(true)
 }
@@ -290,7 +357,7 @@ onUnmounted(() => {
         </div>
       </div>
       <div class="upload-actions">
-        <button class="button" :disabled="locked || !ready" title="粘贴剪贴板图片 (Ctrl+V)" @click="upload(true)">
+        <button class="button" :disabled="locked || !ready" :title="`粘贴剪贴板图片 (${shortcuts.paste})`" @click="upload(true)">
           <Icon name="clipboard" /> 粘贴上传
         </button>
         <button class="button button-primary" :disabled="locked || !ready" @click="upload(false)">
@@ -305,7 +372,7 @@ onUnmounted(() => {
           <form class="search-form" @submit.prevent="search">
             <Icon name="search" :size="17" />
             <input ref="searchInput" v-model="prefixInput" :disabled="!ready" aria-label="对象键前缀"
-              aria-keyshortcuts="Alt+F" title="查找对象 (Alt+F)" placeholder="按对象键前缀查找" />
+              :aria-keyshortcuts="shortcuts.searchKeys" :title="`查找对象 (${shortcuts.search})`" placeholder="按对象键前缀查找" />
             <button v-if="prefixInput" class="clear-button" type="button" :disabled="locked" aria-label="清除前缀"
               @click="prefixInput = ''; search()"><Icon name="close" :size="14" /></button>
             <button class="search-button" :disabled="locked || !ready">查找</button>
@@ -319,7 +386,7 @@ onUnmounted(() => {
         </div>
 
         <p v-if="listError" class="list-error" role="alert"><Icon name="alert" />{{ listError }}</p>
-        <div class="table-scroll" :aria-busy="listing || booting">
+        <div ref="tableScroll" class="table-scroll" :aria-busy="listing || booting">
           <table v-if="objects.length">
             <colgroup><col /><col class="size-col" /><col class="date-col" /></colgroup>
             <thead><tr><th scope="col">对象键</th><th scope="col">大小</th><th scope="col" aria-sort="descending">最后修改 ↓</th></tr></thead>
@@ -383,7 +450,7 @@ onUnmounted(() => {
             <strong>无法加载预览</strong><p>{{ previewError }}</p>
           </div>
           <button v-else-if="previewURL" type="button" class="preview-enlarge" aria-label="放大查看图片"
-            title="放大查看图片" @click="openImage">
+            title="放大查看图片 (Enter)" @click="openImage">
             <img class="preview-image" :src="previewURL" :alt="selected?.key" draggable="false" @load="readDimensions"
               @error="previewError = '图片损坏，或当前 WebView 不支持此格式'" />
             <span class="zoom-icon"><Icon name="zoom" :size="19" /></span>
@@ -397,7 +464,7 @@ onUnmounted(() => {
           <strong :title="selected.key">{{ selected.key }}</strong>
           <span>{{ formatBytes(selected.size) }} <span class="detail-dot">·</span> {{ formatDate(selected.lastModified) }}</span>
           <div class="preview-actions">
-            <button class="button" @click="copyAddress"><Icon name="copy" :size="16" /> 复制链接</button>
+            <button class="button" :title="`复制链接 (${shortcuts.copy})`" @click="copyAddress"><Icon name="copy" :size="16" /> 复制链接</button>
             <button class="button button-danger-light" :disabled="locked" @click="openDelete(selected.key)">
               <Icon name="trash" :size="16" /> 删除
             </button>

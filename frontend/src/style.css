@@ -95,7 +95,8 @@ h1 { font-size: 29px; font-weight: 700; line-height: 1.25; letter-spacing: -.025
 }
 .clear-button:hover { background: #5744c412; }
 
-.table-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; }
+/* scroll-padding keeps a row scrolled into view from sitting under the sticky header. */
+.table-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; scroll-padding-top: 40px; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 12px; }
 .size-col { width: 82px; }
 .date-col { width: 135px; }
